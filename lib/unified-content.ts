@@ -10,12 +10,15 @@ export type ContentImage = {
 export type UnifiedCategory = {
   _id: string
   id: string
+  parentId?: string | null
   number?: string | null
   order?: number | null
   title: string
   titleZh?: string | null
   titleFr?: string | null
   description?: string | null
+  descriptionZh?: string | null
+  descriptionFr?: string | null
   image?: ContentImage | null
 }
 
@@ -87,7 +90,7 @@ export async function getUnifiedCategories(): Promise<UnifiedCategory[] | null> 
   if (!config) return null
   const { data, error } = await config.client
     .from("product_categories")
-    .select("id,slug,name,name_i18n,description,icon,sort_order")
+    .select("id,slug,name,name_i18n,description,description_i18n,icon,sort_order,parent_id")
     .eq("tenant_id", config.tenantId)
     .eq("is_active", true)
     .order("sort_order")
@@ -95,12 +98,15 @@ export async function getUnifiedCategories(): Promise<UnifiedCategory[] | null> 
   return (data ?? []).map((row, index) => ({
     _id: row.id,
     id: row.slug,
+    parentId: row.parent_id,
     number: String(index + 1).padStart(2, "0"),
     order: row.sort_order,
     title: localized(row.name_i18n, "en") ?? row.name,
     titleZh: localized(row.name_i18n, "zh"),
     titleFr: localized(row.name_i18n, "fr"),
     description: row.description,
+    descriptionZh: localized(row.description_i18n, "zh"),
+    descriptionFr: localized(row.description_i18n, "fr"),
     image: image(row.icon),
   }))
 }

@@ -19,6 +19,7 @@ import { getProductCategoryHeroCopyResolved } from "@/lib/data/product-category-
 import { isSeamlessProductCategory } from "@/lib/is-seamless-product-category"
 import { contentImageUrl, getUnifiedCategories, getUnifiedProducts, type UnifiedProduct } from "@/lib/unified-content"
 import { resolveProductImageAspectRatio } from "@/lib/product-image-layout"
+import { buildCategoryViews } from "@/lib/category-hierarchy"
 
 type Props = { params: Promise<{ locale: string }> }
 
@@ -55,12 +56,16 @@ const categoryIcons = [Sparkles, Palette, Scissors]
 type SanityProduct = UnifiedProduct
 
 interface CategoryConfig {
+  sourceId: string
   id: string
+  parentId?: string | null
   number: string
   title: string
   titleZh?: string | null
   titleFr?: string | null
   description?: string | null
+  descriptionZh?: string | null
+  descriptionFr?: string | null
   image?: unknown
   icon: typeof Sparkles
 }
@@ -104,6 +109,7 @@ function buildFallbackCategoriesFromProducts(products: SanityProduct[]): Categor
   return Array.from(byKey.values())
     .slice(0, 12)
     .map((c, i) => ({
+      sourceId: c.id,
       id: c.id,
       number: String(i + 1).padStart(2, "0"),
       title: c.title,
@@ -116,6 +122,8 @@ function buildFallbackCategoriesFromProducts(products: SanityProduct[]): Categor
 
 function CategorySection({
   category,
+  subcategories,
+  fallbackImage,
   products,
   locale,
   reverse,
@@ -125,6 +133,8 @@ function CategorySection({
   tCommon,
 }: {
   category: CategoryConfig
+  subcategories: CategoryConfig[]
+  fallbackImage?: unknown
   products: SanityProduct[]
   locale: string
   reverse?: boolean
@@ -136,7 +146,9 @@ function CategorySection({
   const Icon = category.icon
   const categoryHref = `/products/category/${encodeURIComponent(category.id)}`
   const title = getCategoryDisplayTitle(category, locale)
-  const description = category.description?.trim() || "Timeless design meets exceptional comfort."
+  const description = (
+    locale === "zh" ? category.descriptionZh : locale === "fr" ? category.descriptionFr : category.description
+  )?.trim() || (locale === "zh" ? "经典设计与舒适体验兼具。" : locale === "fr" ? "Un design intemporel et un confort exceptionnel." : "Timeless design meets exceptional comfort.")
   const seamlessMeta = {
     title: category.title,
     titleZh: category.titleZh,
@@ -144,11 +156,25 @@ function CategorySection({
   }
   const isSeamlessCategory = isSeamlessProductCategory(category.id, seamlessMeta)
   const features = getCategoryFeatures(locale, isSeamlessCategory)
-  const categoryImageUrl = contentImageUrl(category.image) ?? (category.image
+  const categoryImageUrl = contentImageUrl(category.image) ?? contentImageUrl(fallbackImage) ?? (category.image
     ? urlFor(category.image).width(1200).height(1200).url()
     : "/placeholder.svg")
   const heroCopy = getProductCategoryHeroCopyResolved(category.id, locale, seamlessMeta)
   const categoryNumberLabel = t("categoryLabel", { number: category.number })
+  const childLinks = subcategories.length > 0 ? (
+    <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {subcategories.map((child) => (
+        <Link
+          key={child.id}
+          href={`/products/category/${encodeURIComponent(child.id)}`}
+          className="group flex items-center justify-between rounded-2xl border border-border/60 bg-white px-5 py-4 font-semibold text-foreground shadow-sm transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md"
+        >
+          <span>{getCategoryDisplayTitle(child, locale)}</span>
+          <ArrowRight className="h-4 w-4 text-accent transition-transform group-hover:translate-x-1" />
+        </Link>
+      ))}
+    </div>
+  ) : null
 
   const productGrid =
     products.length > 0 ? (
@@ -217,6 +243,7 @@ function CategorySection({
               reverse={reverse}
               imagePriority={isSeamlessCategory}
             />
+            {childLinks}
             {productGrid ? <div className="mt-12">{productGrid}</div> : null}
           </>
         ) : (
@@ -288,6 +315,7 @@ function CategorySection({
               </Link>
             </div>
 
+            {childLinks}
             {productGrid ? <div className="mt-12">{productGrid}</div> : null}
           </div>
         )}
@@ -317,11 +345,14 @@ export default async function ProductsPage({ params }: Props) {
       Array<{
         _id: string
         id?: string | null
+        parentId?: string | null
         number?: string | null
         title: string
         titleZh?: string | null
         titleFr?: string | null
         description?: string | null
+        descriptionZh?: string | null
+        descriptionFr?: string | null
         image?: unknown
       }>
     >(PRODUCT_CATEGORIES_QUERY),
@@ -332,14 +363,17 @@ export default async function ProductsPage({ params }: Props) {
   if (rawCategories.length > 0) {
     categoryConfigs = rawCategories
       .filter((c) => Boolean(c.id))
-      .slice(0, 12)
       .map((c, i) => ({
+        sourceId: c._id,
         id: c.id!,
+        parentId: c.parentId,
         number: c.number ?? String(i + 1).padStart(2, "0"),
         title: c.title,
         titleZh: c.titleZh,
         titleFr: c.titleFr,
         description: c.description,
+        descriptionZh: c.descriptionZh,
+        descriptionFr: c.descriptionFr,
         image: c.image,
         icon: categoryIcons[i % categoryIcons.length],
       }))
@@ -349,10 +383,15 @@ export default async function ProductsPage({ params }: Props) {
   }
 
   // 按分类分组，每个分类最多取前 6 个产品
-  const productsByCategory = categoryConfigs.map((cat) => ({
-    category: cat,
-    products: sanityProducts.filter((p) => p.categoryId === cat.id).slice(0, 6),
-  }))
+  const parentSlugById = new Map(categoryConfigs.map((category) => [category.sourceId, category.id]))
+  const productsByCategory = buildCategoryViews(categoryConfigs, sanityProducts, parentSlugById)
+    .map((view) => ({
+      ...view,
+      fallbackImage: view.children.length > 0
+        ? sanityProducts.find((product) => view.children.some((child) => child.id === product.categoryId))?.images?.[0]
+        : view.products[0]?.images?.[0],
+      products: view.products.slice(0, 6),
+    }))
 
   return (
     <div className="min-h-screen">
@@ -393,10 +432,12 @@ export default async function ProductsPage({ params }: Props) {
       </section>
 
       {/* ── Category Sections：每类展示前几个产品，主图与「更多」进入分类产品集 ── */}
-      {productsByCategory.map(({ category, products }, i) => (
+      {productsByCategory.map(({ category, children: subcategories, fallbackImage, products }, i) => (
         <CategorySection
           key={category.id}
           category={category}
+          subcategories={subcategories}
+          fallbackImage={fallbackImage}
           products={products}
           locale={locale}
           reverse={i % 2 === 1}

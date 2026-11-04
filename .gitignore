@@ -9,6 +9,7 @@ instrumentation-client.ts
 node_modules/
 .next/
 out/
+*.tsbuildinfo
 
 # Environment & secrets（切勿提交到 Git）
 .env

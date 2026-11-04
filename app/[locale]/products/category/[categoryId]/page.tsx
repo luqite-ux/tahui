@@ -92,6 +92,8 @@ export default async function CategoryProductsPage({ params }: Props) {
   let category:
     | {
         id?: string
+        _id?: string
+        parentId?: string | null
         number?: string | null
         title?: string
         titleZh?: string | null
@@ -100,13 +102,19 @@ export default async function CategoryProductsPage({ params }: Props) {
     | null = null
 
   let products: UnifiedProduct[] = []
+  let childCategories: NonNullable<Awaited<ReturnType<typeof getUnifiedCategories>>> = []
+  let allProducts: UnifiedProduct[] = []
 
   try {
     const [unifiedCategories, unifiedProducts] = await Promise.all([getUnifiedCategories(), getUnifiedProducts()])
     category = unifiedCategories?.find((item) => item.id === normalizedCategoryId) ?? null
     if (unifiedCategories === null) category = await client.fetch(CATEGORY_BY_ID_QUERY, { categoryId: normalizedCategoryId })
     if (!category?.id || !category.title) notFound()
-    products = unifiedProducts?.filter((item) => item.categoryId === normalizedCategoryId) ?? []
+    allProducts = unifiedProducts ?? []
+    childCategories = unifiedCategories?.filter((item) => item.parentId === category?._id) ?? []
+    products = childCategories.length > 0
+      ? []
+      : allProducts.filter((item) => item.categoryId === normalizedCategoryId)
     if (unifiedProducts === null) products = await client.fetch(PRODUCTS_BY_CATEGORY_QUERY, { categoryId: normalizedCategoryId }) as UnifiedProduct[]
   } catch {
     notFound()
@@ -117,9 +125,12 @@ export default async function CategoryProductsPage({ params }: Props) {
     locale
   )
   const categoryImage = (category as { image?: unknown } | null)?.image
+  const firstChildProduct = childCategories.length > 0
+    ? allProducts.find((product) => childCategories.some((child) => child.id === product.categoryId))
+    : products[0]
   const headerImageUrl = contentImageUrl(categoryImage) ?? (categoryImage
     ? urlFor(categoryImage).width(2400).height(1200).url()
-    : null)
+    : contentImageUrl(firstChildProduct?.images?.[0]))
 
   return (
     <div className="min-h-screen">
@@ -197,7 +208,38 @@ export default async function CategoryProductsPage({ params }: Props) {
             {t("allInCollection")}
           </p>
 
-          {products.length === 0 ? (
+          {childCategories.length > 0 ? (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {childCategories.map((child) => {
+                const childProducts = allProducts.filter((product) => product.categoryId === child.id)
+                const childImage = contentImageUrl(child.image) ?? contentImageUrl(childProducts[0]?.images?.[0])
+                return (
+                  <Link
+                    key={child.id}
+                    href={`/products/category/${encodeURIComponent(child.id)}`}
+                    className="group overflow-hidden rounded-2xl border border-border/50 bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+                  >
+                    <div className="relative aspect-square bg-[#F7F4EE]">
+                      {childImage ? (
+                        <Image src={childImage} alt={getCategoryDisplayTitle(child, locale)} fill className="object-contain" sizes="(max-width: 640px) 100vw, 25vw" />
+                      ) : null}
+                    </div>
+                    <div className="flex items-center justify-between p-5">
+                      <div>
+                        <h2 className="font-bold text-foreground">{getCategoryDisplayTitle(child, locale)}</h2>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {locale === "zh" ? `${childProducts.length}款产品` : locale === "fr" ? `${childProducts.length} produits` : `${childProducts.length} products`}
+                        </p>
+                      </div>
+                      <ArrowLeft className="h-4 w-4 rotate-180 text-accent transition-transform group-hover:translate-x-1" />
+                    </div>
+                  </Link>
+                )
+              })}
+            </div>
+          ) : null}
+
+          {childCategories.length > 0 ? null : products.length === 0 ? (
             <p className="text-muted-foreground py-12">{t("noProducts")}</p>
           ) : (
             <MasonryGrid>
