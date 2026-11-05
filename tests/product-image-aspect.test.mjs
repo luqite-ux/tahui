@@ -73,7 +73,11 @@ test('product collections use the responsive masonry grid', async () => {
   }
 })
 
-test('masonry grid densely fills the earliest available column gap', async () => {
+test('masonry grid uses stable CSS columns without runtime row measurements', async () => {
   const source = await readFile(`${root}/components/masonry-grid.tsx`, 'utf8')
-  assert.match(source, /grid-flow-row-dense/)
+  assert.match(source, /columns-1/)
+  assert.match(source, /sm:columns-2/)
+  assert.match(source, /lg:columns-3/)
+  assert.match(source, /break-inside-avoid/)
+  assert.doesNotMatch(source, /ResizeObserver|gridRowEnd/)
 })
