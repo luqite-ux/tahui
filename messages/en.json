@@ -675,6 +675,10 @@
         "label": "Green Low-Carbon Credit",
         "description": "Green and low-carbon enterprise credit evaluations recognize our commitment to sustainable and environmentally responsible manufacturing practices."
       },
+      "uav": {
+        "label": "UAV Service Capability Qualifications",
+        "description": "Grade A enterprise service capability qualification certificates covering civil UAV operations, surveying & mapping, aerial photography, plant protection, and inspection."
+      },
       "other": {
         "label": "Other Certifications",
         "description": "Additional qualifications and certifications that support our comprehensive quality and compliance framework."

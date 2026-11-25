@@ -675,6 +675,10 @@
         "label": "Crédit vert bas-carbone",
         "description": "Les évaluations de crédit « vert » et bas-carbone reconnaissent nos pratiques de fabrication durables et responsables."
       },
+      "uav": {
+        "label": "Qualifications de services de drones (UAV)",
+        "description": "Certificats de qualification de niveau A en capacité de service d'entreprise pour les drones civils, la cartographie, la photographie aérienne, la protection des cultures et l'inspection."
+      },
       "other": {
         "label": "Autres certifications",
         "description": "Qualifications et certifications complémentaires soutenant notre cadre qualité et conformité."

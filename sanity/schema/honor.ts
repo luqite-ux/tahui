@@ -36,6 +36,7 @@ export const honor = defineType({
           { title: '专利证书', value: 'patent' },
           { title: '荣誉资质', value: 'honor' },
           { title: '绿色低碳信用', value: 'green' },
+          { title: '无人机服务资质', value: 'uav' },
           { title: '其他', value: 'other' },
         ],
         layout: 'radio',
@@ -100,6 +101,7 @@ export const honor = defineType({
         patent: '专利',
         honor: '荣誉',
         green: '绿色低碳',
+        uav: '无人机服务资质',
         other: '其他',
       }
       const suffix = category ? ` (${catLabels[category] ?? category})` : ''

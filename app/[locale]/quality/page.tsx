@@ -76,16 +76,22 @@ function isLikelyUuid(s: string): boolean {
   return UUID_REGEX.test((s ?? '').trim())
 }
 
-function honorDisplayTitle(honor: {
-  title?: string | null
-  titleEn?: string | null
-  imageAlt?: string | null
-  fileName?: string | null
-}): string {
+function honorDisplayTitle(
+  honor: {
+    title?: string | null
+    titleEn?: string | null
+    imageAlt?: string | null
+    fileName?: string | null
+  },
+  locale?: string
+): string {
   const zh = (honor.title ?? '').trim()
   const en = (honor.titleEn ?? '').trim()
   const alt = (honor.imageAlt ?? '').trim()
   const fn = (honor.fileName ?? '').trim()
+  if (locale === 'zh' && zh && !isLikelyUuid(zh)) {
+    return zh
+  }
   if (isLikelyUuid(zh)) {
     if (fn.includes('5ac830a7')) return 'Green Low-Carbon Enterprise Credit Evaluation Model Enterprise'
     if (fn.includes('9996e34e') || fn.includes('e33edd11')) return 'AAA Green Low-Carbon Enterprise Credit Rating'
@@ -97,7 +103,16 @@ function honorDisplayTitle(honor: {
   return HONOR_TITLE_ZH_TO_EN[zh] ?? (zh && !isLikelyUuid(zh) ? zh : null) ?? en ?? (alt || 'Certificate')
 }
 
-const CATEGORY_ORDER = ['iso', 'bsci', 'patent', 'honor', 'green', 'other'] as const
+function formatHonorDescription(description?: string | null, locale?: string): string | null | undefined {
+  if (!description || locale !== 'zh') return description
+  const m = description.match(/^Certificate No\.\s*(\S+)\s*·\s*Valid:\s*(\d{4}-\d{2}-\d{2})\s+to\s+(\d{4}-\d{2}-\d{2})$/)
+  if (m) {
+    return `证书编号：${m[1]} · 有效期：${m[2]} 至 ${m[3]}`
+  }
+  return description
+}
+
+const CATEGORY_ORDER = ['iso', 'bsci', 'patent', 'honor', 'green', 'uav', 'other'] as const
 
 /** 判定是否为 ISO 相关证书（按名称关键字） */
 const ISO_KEYWORDS = [
@@ -179,7 +194,8 @@ function groupHonorsByCategory<T extends {
   return map
 }
 
-export default async function QualityPage() {
+export default async function QualityPage({ params }: Props) {
+  const { locale } = await params
   let honors: Array<{
     _id: string
     title: string
@@ -301,7 +317,7 @@ export default async function QualityPage() {
                   </div>
                   <div
                     className={`grid gap-8 ${
-                      catKey === 'green' || catKey === 'other'
+                      catKey === 'green' || catKey === 'uav' || catKey === 'other'
                         ? 'sm:grid-cols-2 lg:grid-cols-3'
                         : 'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
                     }`}
@@ -310,16 +326,19 @@ export default async function QualityPage() {
                       <HonorCard
                         key={honor._id}
                         _id={honor._id}
-                        displayTitle={honorDisplayTitle({
-                          ...honor,
-                          imageAlt: honor.imageAlt ?? honor.image?.alt,
-                        })}
-                        description={honor.description}
+                        displayTitle={honorDisplayTitle(
+                          {
+                            ...honor,
+                            imageAlt: honor.imageAlt ?? honor.image?.alt,
+                          },
+                          locale
+                        )}
+                        description={formatHonorDescription(honor.description, locale)}
                         image={honor.image}
                         pdfUrl={honor.pdfUrl}
                         orientation={
                           honor.orientation ??
-                          (catKey === 'green' ? 'landscape' : catKey === 'other' ? 'tall' : undefined)
+                          (catKey === 'green' || catKey === 'uav' ? 'landscape' : catKey === 'other' ? 'tall' : undefined)
                         }
                       />
                     ))}
